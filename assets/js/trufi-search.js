@@ -78,6 +78,10 @@
 
             // Lower rank = better match. 0 exact, 1 prefix, 2 whole word.
             function nameRank(line) {
+                if (/^\d/.test(query)) {
+                    const identifier = normalize(line.shortName);
+                    return identifier === query ? 0 : (identifier.startsWith(query) ? 1 : null);
+                }
                 const names = [line.shortName, line.title].map(normalize).filter(Boolean);
                 let best = null;
                 names.forEach(function (name) {
@@ -101,12 +105,13 @@
             if (ranked.length) {
                 const top = Math.min.apply(null, ranked.map(function (item) { return item.rank; }));
                 // An exact line name ("M") hides the weaker partial matches ("Metropolitano").
-                const keep = top === 0 ? ranked.filter(function (item) { return item.rank === 0; }) : ranked;
+                const keep = top === 0 && !/^\d/.test(query) ? ranked.filter(function (item) { return item.rank === 0; }) : ranked;
                 return keep
                     .sort(function (a, b) { return a.rank - b.rank || a.index - b.index; })
                     .map(function (item) { return item.line; });
             }
 
+            if (/^\d/.test(query)) return [];
             return scoped.filter(function (line) {
                 return line.patterns.some(function (p) {
                     return [p.from, p.to].some(function (text) { return normalize(text).includes(query); });

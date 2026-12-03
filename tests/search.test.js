@@ -36,3 +36,14 @@ test('vehicle words narrow by title and match the rest as line name', () => {
   assert.deepStrictEqual(search.filterLines(lines, { query: 'microbus 16' }).map((l) => l.title), ['MicroBus 16']);
   assert.strictEqual(search.filterLines(lines, { query: 'trufi' }).length, 2);
 });
+
+test('numeric identifiers rank exact first and keep every prefix match', () => {
+  const candidates = ['3V', '1001', '3', '101', '10', '210', '03'].map(shortName => ({
+    shortName, title: 'Trufi ' + shortName, mode: 'BUS', patterns: [],
+  }));
+  const ids = query => search.filterLines(candidates, { query }).map(line => line.shortName);
+  assert.deepStrictEqual(ids('3'), ['3', '3V']);
+  assert.deepStrictEqual(ids('3v'), ['3V']);
+  assert.deepStrictEqual(ids('10'), ['10', '1001', '101']);
+  assert.deepStrictEqual(ids('03'), ['03']);
+});

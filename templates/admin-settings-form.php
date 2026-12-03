@@ -2,6 +2,13 @@
 <div class="wrap">
     <h1><img src="<?php echo $plugin_url . '/assets/img/trufi-logo.svg' ?>" alt="Trufi Logo"/>&nbsp;<?php echo esc_html(get_admin_page_title()); ?></h1>
 
+    <?php $gtfs = get_option(TRUFI_GTFS_STATE_OPTION, []); ?>
+    <h2>Datos de recorridos de GitHub</h2>
+    <p><?php echo esc_html($gtfs['error'] ?? ''); ?> <?php echo esc_html(isset($gtfs['sha']) ? sprintf('%s · %d viajes · última revisión %s', substr($gtfs['sha'],0,12), $gtfs['counts']['trips'], $gtfs['checked_at']) : 'Sin importación publicada'); ?></p>
+    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+        <input type="hidden" name="action" value="trufi_gtfs_check">
+        <?php wp_nonce_field('trufi_gtfs_check'); submit_button('Comprobar ahora', 'secondary'); ?>
+    </form>
     <h2><?php _e('Estado del plugin', 'TrufiApi-maps'); ?></h2>
     <p class="description"><?php _e('Comprobaciones de solo lectura de la API, los datos, la página base, robots.txt, el sitemap y la caché. Se ejecutan al abrir esta página.', 'TrufiApi-maps'); ?></p>
     <table class="widefat striped trufi-status-table" style="max-width: 960px;">
@@ -132,6 +139,19 @@
                                              'selected'          => $map_page_id,
                     ]) ?>
                     <p class="description"><?php _e('Choose the base page to use for the map pages.', 'TrufiApi-maps'); ?></p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="trufi_data_source">Fuente de recorridos</label></th>
+                <td>
+                    <?php $source = get_option(TRUFI_DATA_SOURCE_OPTION, 'graphql'); ?>
+                    <select id="trufi_data_source" name="trufi_data_source">
+                        <option value="graphql" <?php selected($source, 'graphql'); ?>>GraphQL</option>
+                        <option value="gtfs" <?php selected($source, 'gtfs'); ?> <?php disabled(!trufi_gtfs_published_dir()); ?>>GTFS de GitHub</option>
+                    </select>
+                    <?php if ($map_page_id && ($index_url = get_permalink($map_page_id))): ?>
+                        <p><a href="<?php echo esc_url($index_url); ?>">Abrir catálogo de rutas</a></p>
+                    <?php endif; ?>
                 </td>
             </tr>
             <tr>

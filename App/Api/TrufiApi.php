@@ -75,7 +75,7 @@ class TrufiApi {
                         stops { name, lat, lon, code }
                     }
                  }';
-        $variables = '{"id":"' . $routeId . '"}';
+        $variables = ['id' => $routeId];
 
         return $this->query($query, $variables);
     }

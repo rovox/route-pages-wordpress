@@ -1,0 +1,88 @@
+[
+  {
+    "id": 10623700,
+    "tags": {
+      "check_date": "46167",
+      "description": "Panter azul",
+      "from": "Calle Antolín Salinas",
+      "name": "MiniBus 46: Calle Antolín Salinas → Santo Domingo",
+      "network": "BO:CB:Cochabamba",
+      "on_demand": "yes",
+      "operator": "Asociación de taxi trufis 1ro de mayo",
+      "public_transport:version": "2",
+      "ref": "46",
+      "route": "bus",
+      "to": "Santo Domingo",
+      "type": "route",
+      "wheelchair": "no"
+    }
+  },
+  {
+    "id": 10626424,
+    "tags": {
+      "check_date": "46167",
+      "description": "Panter azul",
+      "from": "Santo Domingo",
+      "name": "MiniBus 46: Santo Domingo → Calle Antolín Salinas",
+      "network": "BO:CB:Cochabamba",
+      "on_demand": "yes",
+      "operator": "Asociación de taxi trufis 1ro de mayo",
+      "public_transport:version": "2",
+      "ref": "46",
+      "route": "bus",
+      "to": "Calle Antolín Salinas",
+      "type": "route",
+      "wheelchair": "no"
+    }
+  },
+  {
+    "id": 20422057,
+    "tags": {
+      "check_date": "46167",
+      "description": "Panter blanco: bandera roja",
+      "fixme": "add tags",
+      "from": "Av.Oquendo,Umss",
+      "name": "Trufi 46: Villa Fortaleza → Av.Oquendo,Umss",
+      "operator": "Asociación de taxi trufis 1ro de mayo",
+      "public_transport:version": "2",
+      "ref": "46",
+      "route": "bus",
+      "to": "Villa Fortaleza",
+      "type": "route"
+    }
+  },
+  {
+    "id": 9430922,
+    "tags": {
+      "check_date": "46167",
+      "from": "Loma Pampa",
+      "name": "Trufi 119: Loma Pampa → Villa Taquiña",
+      "network": "BO:CB:Cochabamba",
+      "on_demand": "yes",
+      "operator": "Asociación de autotransporte Uspa Uspa",
+      "public_transport:version": "2",
+      "ref": "119",
+      "route": "bus",
+      "to": "Villa Taquiña",
+      "type": "route",
+      "wheelchair": "no"
+    }
+  },
+  {
+    "id": 9430924,
+    "tags": {
+      "check_date": "46167",
+      "from": "Villa Taquiña",
+      "name": "Trufi 119: Villa Taquiña → Loma Pampa",
+      "network": "BO:CB:Cochabamba",
+      "on_demand": "yes",
+      "operator": "Asociación de autotransporte Uspa Uspa",
+      "public_transport:version": "2",
+      "ref": "119",
+      "route": "bus",
+      "to": "Loma Pampa",
+      "type": "route",
+      "wheelchair": "no"
+    }
+  }
+]

@@ -21,3 +21,14 @@ define('TRUFI_LEGACY_BASE_PATHS_OPTION', 'trufi_legacy_base_paths');
 // Open OSM-derived dataset of Cochabamba's transport operators ("sindicatos"),
 // used to fill in what the Trufi feed lacks (every route's agency is "default").
 define('TRUFI_SINDICATOS_DEFAULT_URL', 'https://ismadavidaa.github.io/sindicatos-viewer/dashboard-data.json');
+// GTFS data source (see functions/gtfs-import.php). A weekly WP-Cron event asks
+// the GitHub commits API for the SHA of the GTFS output folder (one ~2 KB
+// request) and only downloads + recompiles the feed when that SHA changed.
+define('TRUFI_DATA_SOURCE_OPTION', 'trufi_data_source'); // 'gtfs' | 'graphql'
+define('TRUFI_GTFS_REPO_OPTION', 'trufi_gtfs_repo');
+define('TRUFI_GTFS_PATH_OPTION', 'trufi_gtfs_path');
+// ['sha', 'date', 'checked_at', 'imported_at', 'counts' => [], 'qa' => int, 'error' => string]
+define('TRUFI_GTFS_STATE_OPTION', 'trufi_gtfs_state');
+define('TRUFI_GTFS_CRON_HOOK', 'trufi_gtfs_weekly_check');
+define('TRUFI_GTFS_DEFAULT_REPO', 'trufi-association/trufi-app');
+define('TRUFI_GTFS_DEFAULT_PATH', 'tools/gtfs-bolivia-cochabamba/out');

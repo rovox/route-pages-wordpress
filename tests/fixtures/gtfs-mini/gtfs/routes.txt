@@ -1,0 +1,3 @@
+route_id,agency_id,route_short_name,route_long_name,route_color,route_type
+57,27,119,Trufi 119,,3
+81,2,46,MiniBus 46,,3

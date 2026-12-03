@@ -1,3 +1,8 @@
+function trufiTooltipText(value) {
+    const text = document.createElement('span');
+    text.textContent = value;
+    return text;
+}
 /**
  * Draws a route (pattern) on a Leaflet map: the polyline, small arrow
  * markers showing direction of travel along it, start/end markers, and one
@@ -68,20 +73,21 @@ Trufi.routeDraw = {
      */
     drawEndpoints: function (layerGroup, coords, labels) {
         if (!coords || coords.length === 0) return;
-        const start = L.circleMarker(coords[0], { radius: 7, color: '#fff', weight: 2, fillColor: '#2e7d32', fillOpacity: 1 }).addTo(layerGroup);
+        const start = L.circleMarker(coords[0], { radius: 9, color: '#fff', weight: 3, fillColor: '#2e7d32', fillOpacity: 1 }).addTo(layerGroup);
         const end = Trufi.routeDraw.pinMarker(coords[coords.length - 1], '#c62828').addTo(layerGroup);
-        if (labels && labels.from) start.bindTooltip(labels.from, { sticky: true, direction: 'right', offset: [8, 0] });
-        if (labels && labels.to) end.bindTooltip(labels.to, { sticky: true, direction: 'top', offset: [0, -30] });
+        if (labels && labels.from) start.bindTooltip(trufiTooltipText(labels.from), { sticky: true, direction: 'right', offset: [8, 0] });
+        if (labels && labels.to) end.bindTooltip(trufiTooltipText(labels.to), { sticky: true, direction: 'top', offset: [0, -30] });
+        return { start, end };
     },
 
     /**
      * One small marker per stop, labelled with its street name on hover/tap.
      * @returns {Object<number, L.CircleMarker>} markers keyed by stop index
      */
-    drawStops: function (layerGroup, stops, onStopClick, lineColor) {
+    drawStops: function (layerGroup, stops, onStopClick, lineColor, references) {
         const markersByIndex = {};
         (stops || []).forEach(function (stop, index) {
-            if (index === 0 || index === stops.length - 1) return; // endpoints are drawn bigger by drawEndpoints
+            if (!references && (index === 0 || index === stops.length - 1)) return; // endpoints are drawn bigger by drawEndpoints
             // Small white "ring" in the line's color, so the stop reads as part
             // of the line instead of a gray blob covering it.
             const marker = L.circleMarker([stop.lat, stop.lon], {
@@ -91,7 +97,7 @@ Trufi.routeDraw = {
                 fillColor: '#fff',
                 fillOpacity: 1,
             }).addTo(layerGroup);
-            marker.bindTooltip(stop.name || 'Innominada', { direction: 'top', offset: [0, -4] });
+            marker.bindTooltip(trufiTooltipText(stop.name || 'Innominada'), { direction: 'top', offset: [0, -4] });
             if (onStopClick) {
                 marker.on('click', function () { onStopClick(index, stop); });
             }
@@ -125,11 +131,22 @@ Trufi.routeDraw = {
         Trufi.routeDraw.drawDirectionArrows(layerGroup, coords, lineColor);
 
         const labels = options.labels || { to: pattern.headsign || '' };
-        Trufi.routeDraw.drawEndpoints(layerGroup, coords, labels);
-        const stopMarkers = Trufi.routeDraw.drawStops(layerGroup, pattern.stops || [], options.onStopClick, lineColor);
+        const stopMarkers = Trufi.routeDraw.drawStops(layerGroup, pattern.stops || [], options.onStopClick, lineColor, !!pattern.resolved);
+
+        const endpoints = Trufi.routeDraw.drawEndpoints(layerGroup, coords, labels);
+        (pattern.stops || []).forEach(function (stop, index) {
+            const match = function (point) {
+                return Math.abs(stop.lat - point[0]) < 0.00001 && Math.abs(stop.lon - point[1]) < 0.00001;
+            };
+            const endpoint = match(coords[0]) ? endpoints.start : match(coords[coords.length - 1]) ? endpoints.end : null;
+            if (endpoint) {
+                if (stopMarkers[index]) layerGroup.removeLayer(stopMarkers[index]);
+                stopMarkers[index] = endpoint;
+            }
+        });
 
         if (options.fitBounds !== false) {
-            map.fitBounds(polyline.getBounds());
+            map.fitBounds(polyline.getBounds(), { padding: [36, 40] });
         }
 
         return { coords: coords, stopMarkers: stopMarkers };

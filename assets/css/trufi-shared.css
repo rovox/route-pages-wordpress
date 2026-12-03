@@ -7,6 +7,10 @@
  */
 
 :root {
+    --trufi-panel-border: #e3e7eb;
+    --trufi-panel-shadow: 0 2px 3px #cad3dc;
+    --trufi-start: #2e7d32;
+    --trufi-end: #c62828;
     --trufi-white: #FFFFFF;
     --trufi-gray-500: #ADB5BD;
     --trufi-gray-500-a: #ADB5BD80;
@@ -653,3 +657,106 @@
         transition: none;
     }
 }
+
+/* Original Trufi layouts: restrained cards, generous spacing and pink hierarchy. */
+.trufi-hero {
+    padding: 36px 24px;
+}
+.trufi-hero h1 {
+    font-size: clamp(24px, 2.5vw, 36px);
+}
+.trufi-index-body,
+.trufi-route-body {
+    gap: 16px;
+    margin: 32px 0;
+}
+.trufi-index-sidebar,
+.trufi-route-sidebar,
+.trufi-index-main,
+.trufi-route-map-wrap {
+    border: 1px solid var(--trufi-panel-border);
+    box-shadow: var(--trufi-panel-shadow);
+}
+.trufi-list-title {
+    gap: 12px;
+    align-items: flex-start;
+}
+.trufi-list-title-label {
+    min-width: 0;
+}
+.trufi-route-references {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 20px 24px;
+    background: #f8f9fa;
+    border-bottom: 1px solid var(--trufi-panel-border);
+}
+.trufi-route-references p {
+    margin: 0;
+    font-size: 14px;
+}
+.trufi-route-references strong,
+.trufi-route-references span {
+    display: block;
+}
+.trufi-route-references strong {
+    margin-bottom: 4px;
+}
+.trufi-data-note {
+    margin: 0;
+    padding: 16px 24px;
+    border-left: 3px solid var(--trufi-pink);
+    background: #fff5f8;
+    color: #212529;
+    font-size: 14px;
+}
+.trufi-route-subtitle a {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 8px 12px;
+    color: white;
+    border: 1px solid #adb5bd;
+    border-radius: 3px;
+}
+@media (max-width: 780px) {
+    .trufi-hero { padding: 28px 18px; }
+    .trufi-hero h1 { font-size: 24px; }
+    .trufi-index-body, .trufi-route-body { margin: 24px 0; gap: 24px; }
+    .trufi-route-references { grid-template-columns: 1fr; gap: 16px; padding: 18px; }
+}
+.trufi-index .trufi-list-title-label,
+.trufi-route .trufi-list-title-label {
+    color: var(--trufi-gray-900);
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 500;
+}
+.trufi-route .trufi-hero-stats,
+.trufi-index .trufi-hero-stats {
+    justify-content: flex-start;
+}
+@media (max-width: 780px) {
+    .trufi-route .trufi-hero-stats,
+    .trufi-index .trufi-hero-stats { width: 100%; }
+}
+
+.trufi-map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 0 12px;
+    list-style: none;
+    font-size: 14px;
+}
+.trufi-map-legend span {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+}
+.trufi-legend-start { background: var(--trufi-start); }
+.trufi-legend-end { background: var(--trufi-end); }

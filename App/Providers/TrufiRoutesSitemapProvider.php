@@ -38,6 +38,7 @@ class TrufiRoutesSitemapProvider extends WP_Sitemaps_Provider {
      * @return array
      */
     private function getCachedRouteUrls(): array {
+        if (trufi_gtfs_dir()) return $this->getRouteUrls();
         $url_list = get_transient($this->cache_key);
         if (!is_array($url_list) || empty($url_list)) {
             $url_list = $this->getRouteUrls();
@@ -57,7 +58,7 @@ class TrufiRoutesSitemapProvider extends WP_Sitemaps_Provider {
      * @return array
      */
     private function getRouteUrls(): array {
-        $data = trufi_api_call(fn(TrufiApi $api) => $api->routeUrlList());
+        $data = trufi_gtfs_dir() ? trufi_fetch_index_data() : trufi_api_call(fn(TrufiApi $api) => $api->routeUrlList());
 
         $url_list = [];
         foreach ($data['data']['patterns'] ?? [] as $pattern) {

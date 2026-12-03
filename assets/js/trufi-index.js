@@ -1,20 +1,4 @@
-/**
- * Bootstraps the routes index page: wires the search/filter UI
- * (trufi-search.js), the overview map + geolocation (trufi-geo.js) and the
- * "Compartir" buttons (trufi-share.js). Each route row is a plain link to
- * its detail page.
- *
- * The full list (grouped by operator, "sindicato") is server-rendered by
- * trufi_render_routes_list_html() (template-redirect.php) so crawlers see
- * every route link without JS; it's only rebuilt here from
- * `trufiIndexConfig.lines` when the visitor filters. renderGroup() and
- * renderLine() below must produce the same markup as that PHP function.
- *
- * The filters are mirrored in the URL (`?sindicato=<slug>&modo=<mode>&q=<text>`)
- * via history.replaceState, so a shared sindicato link opens pre-filtered
- * and the browser's Back button from a route page returns to the same
- * filtered list.
- */
+// Filter the travel cards already rendered by WordPress and preserve the view in the URL.
 (function () {
     const config = window.trufiIndexConfig;
     if (!config) return;
@@ -73,9 +57,6 @@
         const s = sindicatos[line.sindicato.slug] || (sindicatos[line.sindicato.slug] = { name: line.sindicato.name, slug: line.sindicato.slug, total: 0 });
         s.total += line.patterns.length;
     });
-    const hasSindicatos = Object.keys(sindicatos).length > 0;
-    const otherLinesTotal = lines.reduce(function (sum, line) { return sum + (line.sindicato ? 0 : line.patterns.length); }, 0);
-
     // Same order as the server-rendered list (accent/case-insensitive).
     function byName(a, b) {
         const x = Trufi.search.normalize(a.name);
@@ -96,13 +77,6 @@
     if (sindicatos[params.get('sindicato')]) sindicatoEl.value = params.get('sindicato');
     if (modes.indexOf(params.get('modo')) !== -1) modeEl.value = params.get('modo');
     if (params.get('q')) searchEl.value = params.get('q');
-
-    function sindicatoUrl(slug) {
-        const url = new URL(config.indexUrl || window.location.href, window.location.href);
-        url.search = '';
-        if (slug) url.searchParams.set('sindicato', slug);
-        return url.toString();
-    }
 
     function syncUrl() {
         const url = new URL(window.location.href);
@@ -129,103 +103,8 @@
         render();
     }
 
-    function routesCountLabel(n) {
-        return n + (n === 1 ? ' ruta trazada' : ' rutas trazadas');
-    }
-
-    function patternLabel(pattern) {
-        if (pattern.label) return pattern.label;
-        if (pattern.from && pattern.to) return pattern.from + ' hacia ' + pattern.to;
-        if (pattern.to) return 'Hacia ' + pattern.to;
-        return pattern.longName;
-    }
-
-    // Clicks are handled once, by delegation on the list (see below), so the
-    // same data-share-* attributes work for server- and JS-rendered rows.
-    function shareButton(url, title, label) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'trufi-share-btn';
-        btn.textContent = 'Compartir';
-        btn.setAttribute('data-share-url', url);
-        btn.setAttribute('data-share-title', title);
-        btn.setAttribute('aria-label', label);
-        return btn;
-    }
-
-    // Heading level of a line title: h4 under a sindicato's h3, h3 in the flat list.
-    function renderLine(line, tag) {
-        const lineEl = document.createElement('div');
-        lineEl.className = 'trufi-line';
-
-        const header = document.createElement('div');
-        header.className = 'trufi-line-header';
-
-        const badge = document.createElement('span');
-        badge.className = 'trufi-line-badge';
-        badge.setAttribute('aria-hidden', 'true');
-        badge.innerHTML = '<span class="trufi-icon" data-icon="bus"></span>';
-        badge.appendChild(document.createTextNode(line.shortName));
-        header.appendChild(badge);
-
-        const title = document.createElement(tag);
-        title.className = 'trufi-line-title';
-        title.textContent = line.title;
-        header.appendChild(title);
-
-        lineEl.appendChild(header);
-
-        const list = document.createElement('ul');
-        list.className = 'trufi-pattern-list';
-        line.patterns.forEach(function (pattern) {
-            const label = patternLabel(pattern);
-
-            const row = document.createElement('li');
-            row.className = 'trufi-pattern';
-
-            const link = document.createElement('a');
-            link.className = 'trufi-pattern-link';
-            link.href = pattern.url;
-            link.innerHTML = '<span class="trufi-icon" data-icon="route" aria-hidden="true"></span><span class="trufi-pattern-label"></span>';
-            link.querySelector('.trufi-pattern-label').textContent = label;
-            row.appendChild(link);
-
-            row.appendChild(shareButton(pattern.url, line.title + ' · ' + label, 'Compartir la ruta ' + line.title + ', ' + label));
-            list.appendChild(row);
-        });
-        lineEl.appendChild(list);
-
-        return lineEl;
-    }
-
-    function renderGroup(name, total, slug, groupLines) {
-        const groupEl = document.createElement('section');
-        groupEl.className = 'trufi-group';
-        groupEl.setAttribute('aria-label', name);
-
-        const header = document.createElement('div');
-        header.className = 'trufi-group-header';
-
-        const info = document.createElement('div');
-        info.className = 'trufi-group-info';
-        const nameEl = document.createElement('h3');
-        nameEl.className = 'trufi-group-name';
-        nameEl.textContent = name;
-        const countEl = document.createElement('span');
-        countEl.className = 'trufi-group-count';
-        countEl.textContent = routesCountLabel(total);
-        info.appendChild(nameEl);
-        info.appendChild(countEl);
-        header.appendChild(info);
-
-        if (slug) {
-            header.appendChild(shareButton(sindicatoUrl(slug), name, 'Compartir las rutas de ' + name));
-        }
-
-        groupEl.appendChild(header);
-        groupLines.forEach(function (line) { groupEl.appendChild(renderLine(line, 'h4')); });
-        return groupEl;
-    }
+    const cards = Array.from(listEl.querySelectorAll('[data-line-id]'));
+    const groups = Array.from(listEl.querySelectorAll('.trufi-group'));
 
     function render() {
         const filtered = Trufi.search.filterLines(lines, {
@@ -233,44 +112,30 @@
             mode: modeEl.value,
             sindicato: sindicatoEl.value,
         });
-        listEl.innerHTML = '';
-
-        if (filtered.length === 0) {
-            const empty = document.createElement('p');
-            empty.className = 'trufi-index-empty';
-            empty.textContent = 'No se encontraron líneas.';
-            listEl.appendChild(empty);
-            announce(0);
-            return;
-        }
-
-        if (!hasSindicatos) {
-            // No operator data (sindicatos source disabled/unreachable): plain line list.
-            filtered.forEach(function (line) { listEl.appendChild(renderLine(line, 'h3')); });
+        const ranks = new Map(filtered.map(function (line, index) { return [String(line.id), index]; }));
+        cards.forEach(function (card) { card.hidden = !ranks.has(card.dataset.lineId); });
+        groups.forEach(function (group) {
+            const visible = Array.from(group.querySelectorAll('[data-line-id]:not([hidden])'));
+            visible.sort(function (a, b) { return ranks.get(a.dataset.lineId) - ranks.get(b.dataset.lineId); });
+            visible.forEach(function (card) { group.appendChild(card); });
+            group.hidden = !visible.length;
+        });
+        if (!groups.length) {
+            cards.filter(function (card) { return !card.hidden; })
+                .sort(function (a, b) { return ranks.get(a.dataset.lineId) - ranks.get(b.dataset.lineId); })
+                .forEach(function (card) { listEl.appendChild(card); });
         } else {
-            const groups = {};
-            const otherLines = [];
-            filtered.forEach(function (line) {
-                if (!line.sindicato) {
-                    otherLines.push(line);
-                    return;
-                }
-                (groups[line.sindicato.slug] = groups[line.sindicato.slug] || []).push(line);
-            });
-
-            Object.keys(groups)
-                .sort(function (a, b) { return byName(sindicatos[a], sindicatos[b]); })
-                .forEach(function (slug) {
-                    const s = sindicatos[slug];
-                    listEl.appendChild(renderGroup(s.name, s.total, s.slug, groups[slug]));
-                });
-
-            if (otherLines.length) {
-                listEl.appendChild(renderGroup('Sin sindicato identificado', otherLinesTotal, null, otherLines));
-            }
+            groups.filter(function (group) { return !group.hidden; })
+                .sort(function (a, b) {
+                    return ranks.get(a.querySelector('[data-line-id]:not([hidden])').dataset.lineId) -
+                        ranks.get(b.querySelector('[data-line-id]:not([hidden])').dataset.lineId);
+                }).forEach(function (group) { listEl.appendChild(group); });
         }
-
-        Trufi.icons.mount(listEl);
+        const active = searchEl.value.trim() || modeEl.value || sindicatoEl.value;
+        if (!active) {
+            groups.forEach(function (group) { listEl.appendChild(group); });
+            cards.forEach(function (card) { card.parentNode.appendChild(card); });
+        }
         announce(filtered.length);
     }
 
@@ -283,13 +148,6 @@
             ? (count === 0 ? 'No se encontraron líneas.' : count + (count === 1 ? ' línea encontrada.' : ' líneas encontradas.'))
             : '';
     }
-
-    listEl.addEventListener('click', function (e) {
-        const btn = e.target.closest('.trufi-share-btn');
-        if (!btn) return;
-        e.preventDefault();
-        Trufi.share.copyOrShare(btn.getAttribute('data-share-url'), btn.getAttribute('data-share-title'));
-    });
 
     searchEl.addEventListener('input', update);
     modeEl.addEventListener('change', update);

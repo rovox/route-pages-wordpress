@@ -38,9 +38,9 @@ function trufi_llms_txt(array $lines, string $index_url): string {
 
     $out  = "# {$site} - Rutas de transporte público de Cochabamba\n\n";
     $out .= "> Recorridos de " . count($lines) . " líneas y {$route_count} rutas de micros, trufis y taxi trufis en Cochabamba, Bolivia: "
-        . "origen, destino, paradas (nombres de calles) y mapa de cada ruta.\n\n";
+        . "origen, destino, referencias de calles e intersecciones y mapa de cada ruta.\n\n";
     $out .= "Es un servicio complementario para encontrar rápido las líneas registradas, el sindicato al que pertenece cada una y su trayecto completo en el mapa. "
-        . "Cada ruta tiene su propia página con el trazado, la lista ordenada de paradas (nombres de calles e intersecciones por donde pasa), la distancia y el sindicato. "
+        . "Cada ruta tiene su propia página con el trazado, la lista ordenada de referencias del recorrido, la distancia y el sindicato. "
         . "Los recorridos vienen de Trufi (GTFS / OpenTripPlanner, mapeados por voluntarios en OpenStreetMap) y el sindicato de cada línea es el operador (agency) registrado en ese GTFS. "
         . "No se garantiza que las líneas operen las 24 horas ni todos los días: aquí no se publican horarios ni frecuencias.\n\n";
     $out .= "## Índice\n\n";

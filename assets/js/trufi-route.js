@@ -117,7 +117,7 @@
 
     if (shareBtn) {
         shareBtn.addEventListener('click', function () {
-            Trufi.share.copyOrShare(window.location.href, document.title);
+            Trufi.share.copyOrShare(config.canonical || window.location.href, document.title);
         });
     }
 })();

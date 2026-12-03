@@ -18,6 +18,14 @@ use App\Utility;
  * @return array|null
  */
 function trufi_fetch_route_data(string $mapId): array|null {
+    $dir = trufi_gtfs_dir();
+    if ($dir && ctype_digit($mapId)) {
+        $index = trufi_gtfs_index($dir);
+        if ($index === null) return null;
+        if (!isset($index[$mapId])) return ['data'=>['pattern'=>null]];
+        $detail = json_decode((string) @file_get_contents("$dir/$mapId.json"), true);
+        return is_array($detail) ? ['data'=>['pattern'=>$index[$mapId] + $detail]] : null;
+    }
     $cacheKey  = 'trufi_route_data_' . $mapId;
     $routeData = get_transient($cacheKey);
     if (is_array($routeData)) {
@@ -39,6 +47,10 @@ function trufi_fetch_route_data(string $mapId): array|null {
  * @return array|null
  */
 function trufi_fetch_index_data(): array|null {
+    if ($dir = trufi_gtfs_dir()) {
+        $index = trufi_gtfs_index($dir);
+        return $index === null ? null : ['data'=>['patterns'=>array_values($index)]];
+    }
     $cacheKey  = 'trufi_routes_index_list';
     $indexData = get_transient($cacheKey);
     if (is_array($indexData)) {
@@ -304,6 +316,33 @@ function trufi_pattern_labels(string $longName, string $headsign, array $sindica
     ];
 }
 
+function trufi_resolved_labels(array $pattern, array $sindicatos): array {
+    $title = $pattern['route']['longName'] ?? '';
+    if (isset($pattern['resolved'])) {
+        $fields = $pattern['resolved'];
+        $labels = trufi_pattern_labels($title, $fields['to'] ?? '', [], $fields['from']);
+        if ($labels['from'] && !$labels['to']) {
+            $labels['subtitle'] = 'Desde ' . $labels['from'];
+            $labels['sentence'] = 'Parte desde ' . $labels['from'];
+        }
+        $labels['declared'] = true;
+        if ($labels['from'] && $labels['to']) {
+            $labels['sentence'] = 'Recorrido declarado desde ' . $labels['from'] . ' hacia ' . $labels['to'];
+        }
+        $labels['variant'] = $fields['variant'] ?? '';
+        return $labels;
+    }
+    $ends = trufi_pattern_endpoints_from_name($pattern['name'] ?? '');
+    $stops = $pattern['stops'] ?? [];
+    $from = $ends['from'] ?: ($stops[0]['name'] ?? '');
+    $to = $ends['to'] ?: ($stops ? end($stops)['name'] : '');
+    $headsign = $pattern['headsign'] ?? '';
+    if (!trufi_is_vehicle_marker($headsign)) {
+        $headsign = trufi_valid_place($to) ?: (isset($sindicatos['origins'][$title . '|' . trufi_normalize_place($headsign)]) ? trufi_valid_place($headsign) : '');
+    }
+    return trufi_pattern_labels($title, $headsign, $sindicatos, trufi_valid_place($from), trufi_valid_place($to));
+}
+
 /**
  * Group a flat pattern list into lines - one per feed route (`gtfsId`), NOT
  * per shortName: different routes can share an identifier ("M", "A", "R",
@@ -320,7 +359,7 @@ function trufi_pattern_labels(string $longName, string $headsign, array $sindica
  * @return array
  */
 function trufi_group_patterns_by_line(array $patterns): array {
-    $sindicatos = trufi_fetch_sindicatos_data();
+    $sindicatos = isset($patterns[0]['resolved']) ? [] : trufi_fetch_sindicatos_data();
     $lines      = [];
     foreach ($patterns as $pattern) {
         $route     = $pattern['route'] ?? [];
@@ -330,7 +369,7 @@ function trufi_group_patterns_by_line(array $patterns): array {
             continue;
         }
         $mode = (string) ($route['mode'] ?? 'BUS');
-        $key  = !empty($route['gtfsId']) ? (string) $route['gtfsId'] : $shortName . '|' . $longName . '|' . $mode;
+        $key  = isset($route['gtfsId']) && $route['gtfsId'] !== '' ? (string) $route['gtfsId'] : $shortName . '|' . $longName . '|' . $mode;
         if (!isset($lines[$key])) {
             $lines[$key] = [
                 'id'        => $key,
@@ -341,8 +380,7 @@ function trufi_group_patterns_by_line(array $patterns): array {
                 'patterns'  => [],
             ];
         }
-        $ends   = trufi_pattern_endpoints_from_name((string) ($pattern['name'] ?? ''));
-        $labels = trufi_pattern_labels($longName, $pattern['headsign'] ?? '', $sindicatos, $ends['from'] ?: null, $ends['to'] ?: null);
+        $labels = trufi_resolved_labels($pattern, $sindicatos);
         $lines[$key]['patterns'][] = [
             'code'     => $pattern['code'],
             'longName' => $longName,
@@ -543,6 +581,9 @@ function trufi_get_base_path(): string {
 function trufi_setup_page_head(array $meta): void {
     remove_action('wp_head', 'rel_canonical');
     ob_start('trufi_demote_theme_page_title');
+    add_action('wp_head', 'wp_robots', 1);
+    add_filter('wpseo_frontend_presenters', '__return_empty_array', PHP_INT_MAX);
+    add_filter('wpseo_title', fn() => $meta['title'], PHP_INT_MAX);
 
     add_filter('pre_get_document_title', fn() => $meta['title']);
     add_filter('language_attributes', fn($output) => preg_replace('/lang="[^"]*"/', 'lang="es"', $output));
@@ -648,11 +689,11 @@ add_filter('robots_txt', function ($output, $public) {
       : "User-agent: *\n" . $allow . "\n" . $output;
   }
   if (stripos($output, 'Sitemap:') === false) {
-    $output .= "\nSitemap: " . home_url('/wp-sitemap.xml') . "\n";
+    $output .= "\nSitemap: " . home_url(!empty($GLOBALS['wpseo_sitemaps']) ? '/sitemap_index.xml' : '/wp-sitemap.xml') . "\n";
   }
 
   return $output;
-}, 20, 2);
+}, PHP_INT_MAX, 2);
 
 /**
  * Light HTML minifier for the page templates: drops comments and the

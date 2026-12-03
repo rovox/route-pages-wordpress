@@ -27,7 +27,7 @@ function trufi_maps_enqueue_frontend_assets() {
 
     global $plugin_url;
     // Bust browser caches when an asset changes without a version bump.
-    $ver = TRUFI_ROUTES_PLUGIN_VERSION . '.' . (int) @filemtime(dirname(__DIR__) . '/assets/js/trufi-index.js');
+    $ver = TRUFI_ROUTES_PLUGIN_VERSION . '.' . max(array_map('filemtime', array_merge(glob(dirname(__DIR__) . '/assets/js/*.js'), glob(dirname(__DIR__) . '/assets/css/*.css'))));
 
     // Shared across both pages: icon set, geolocation button behaviour,
     // distance math, and the Leaflet "draw a route" logic (polyline,
@@ -53,13 +53,7 @@ function trufi_maps_enqueue_frontend_assets() {
         if (!$pattern) {
             return; // 404/503 page, see trufi_maps_route_not_available()
         }
-        $labels    = trufi_pattern_labels(
-            $pattern['route']['longName'] ?? '',
-            $pattern['headsign'] ?? '',
-            trufi_fetch_sindicatos_data(),
-            $pattern['stops'][0]['name'] ?? null,
-            !empty($pattern['stops']) ? ($pattern['stops'][array_key_last($pattern['stops'])]['name'] ?? null) : null
-        );
+        $labels    = trufi_resolved_labels($pattern, isset($pattern['resolved']) ? [] : trufi_fetch_sindicatos_data());
 
         wp_enqueue_style('trufi-route', $plugin_url . 'assets/css/trufi-route.css', ['trufi-shared'], $ver);
         wp_enqueue_script(
@@ -72,9 +66,12 @@ function trufi_maps_enqueue_frontend_assets() {
 
         wp_localize_script('trufi-route', 'trufiRouteConfig', trufi_defang_script_close([
             'pattern'      => $pattern,
-            'labels'       => ['from' => $labels['from'], 'to' => $labels['to']],
+            'labels'       => isset($pattern['resolved'])
+                ? ['from' => 'Inicio del trazado registrado', 'to' => 'Fin del trazado registrado']
+                : ['from' => $labels['from'], 'to' => $labels['to']],
             'lineColor'    => $line_color,
             'lineWeight'   => (int) get_option(TRUFI_LINE_WEIGHT_OPTION),
+            'canonical'    => trufi_pattern_url($pattern['route']['longName'] ?? '', rawurldecode($map_id)),
             'showLocation' => $show_location,
         ]));
 
@@ -90,13 +87,16 @@ function trufi_maps_enqueue_frontend_assets() {
     wp_enqueue_script(
         'trufi-index',
         $plugin_url . 'assets/js/trufi-index.js',
-        ['trufi-icons', 'trufi-geo', 'trufi-share', 'trufi-search'],
+        ['trufi-icons', 'trufi-geo', 'trufi-search'],
         $ver,
         true
     );
 
     wp_localize_script('trufi-index', 'trufiIndexConfig', trufi_defang_script_close([
-        'lines'        => $lines,
+        'lines'        => array_map(function (array $line): array {
+            $line['patterns'] = array_map(fn($pattern) => ['from'=>$pattern['from'], 'to'=>$pattern['to']], $line['patterns']);
+            return $line;
+        }, $lines),
         'indexUrl'     => esc_url_raw(get_permalink($map_page_id)),
         'mapCenter'    => [
             'lat' => (float) (get_option(TRUFI_MAP_CENTER_LAT_OPTION) ?: -17.3895),

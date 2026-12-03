@@ -4,7 +4,7 @@
  * Plugin Name: Trufi Route Pages
  * Plugin URI: https://trufi.app/
  * Description: A plugin for displaying Trufi Maps.
- * Version: 0.11.0
+ * Version: 0.12.0
  * Author: Trufi Association
  * Author URI: https://trufi.app/
  * Requires at least: 6.4.1
@@ -47,6 +47,11 @@ require($plugin_dir . 'App/Utility.php');
 require($plugin_dir . 'functions/constants.php');
 require($plugin_dir . 'App/Api/TrufiApi.php');
 require($plugin_dir . 'functions/functions.php');
+
+require($plugin_dir . 'App/Gtfs/GtfsSource.php');
+require($plugin_dir . 'App/Gtfs/Compiler.php');
+require($plugin_dir . 'functions/gtfs-import.php');
+register_deactivation_hook(__FILE__, static function () { wp_clear_scheduled_hook(TRUFI_GTFS_CRON_HOOK); });
 
 require($plugin_dir . 'functions/rewrite-rules.php');
 require($plugin_dir . 'functions/template-redirect.php');

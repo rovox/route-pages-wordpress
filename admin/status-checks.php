@@ -177,8 +177,10 @@ function trufi_check_robots(): array {
 }
 
 function trufi_check_sitemap(): array {
-    $url      = home_url('/wp-sitemap-routes-1.xml');
-    $response = trufi_fetch_own_url('/wp-sitemap-routes-1.xml', 30);
+    $yoast = !empty($GLOBALS['wpseo_sitemaps']);
+    $path = $yoast ? '/trufi-routes-sitemap-1.xml' : '/wp-sitemap-routes-1.xml';
+    $url = home_url($path);
+    $response = trufi_fetch_own_url($path, 30);
     if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
         return trufi_status_row(
             'Sitemap de rutas',
@@ -188,6 +190,10 @@ function trufi_check_sitemap(): array {
         );
     }
 
+    $index = trufi_fetch_own_url($yoast ? '/sitemap_index.xml' : '/wp-sitemap.xml', 12);
+    if (strpos(wp_remote_retrieve_body($index), '<loc>' . esc_xml($url) . '</loc>') === false) {
+        return trufi_status_row('Sitemap de rutas', 'warning', 'El sitemap responde, pero no aparece en el índice XML.');
+    }
     $count = substr_count(wp_remote_retrieve_body($response), '<loc>');
 
     return trufi_status_row('Sitemap de rutas', $count > 0 ? 'ok' : 'error', $count . ' URLs en ' . $url, $count > 0 ? '' : 'El sitemap está vacío: la API no devolvió rutas.');

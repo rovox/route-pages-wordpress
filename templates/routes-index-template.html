@@ -5,7 +5,7 @@
         <div class="trufi-hero-copy">
             <p class="trufi-hero-eyebrow"><span class="trufi-icon" data-icon="route" aria-hidden="true"></span> Rutas de Cochabamba</p>
             <h1 id="trufi-index-title">Explora las líneas sobre el mapa</h1>
-            <p>Un servicio complementario para encontrar rápido las líneas de transporte público registradas, el sindicato al que pertenecen y su trayecto completo entre puntos. Elige una línea para ver por dónde pasa. Los horarios no están garantizados: las líneas no necesariamente operan las 24 horas.</p>
+            <p>Consulta los recorridos del transporte público de Cochabamba. Elige una ruta para ver su trazado, las calles de referencia y el sindicato.</p>
         </div>
         <ul class="trufi-hero-stats" role="list" aria-label="Resumen de la guía">
             <li class="trufi-hero-stat" {{sindicatosStatHidden}}>
@@ -16,13 +16,13 @@
                 <strong>{{statsLines}}</strong>
                 <span>Líneas</span>
             </li>
-            <li class="trufi-hero-stat" {{unassignedStatHidden}}>
-                <strong>{{statsUnassigned}}</strong>
-                <span>Líneas sin sindicato</span>
-            </li>
             <li class="trufi-hero-stat">
                 <strong>{{statsPatterns}}</strong>
                 <span>Rutas trazadas</span>
+            </li>
+            <li class="trufi-hero-stat" {{unassignedStatHidden}}>
+                <strong>{{statsUnassigned}}</strong>
+                <span>Líneas sin sindicato</span>
             </li>
         </ul>
     </section>
@@ -30,10 +30,10 @@
     <div class="trufi-index-body">
         <section class="trufi-index-sidebar" aria-labelledby="trufi-index-list-title">
             <div class="trufi-list-title">
-                <h2 class="trufi-list-title-label" id="trufi-index-list-title"><span class="trufi-icon" data-icon="route" aria-hidden="true"></span> Líneas y recorridos</h2>
+                <h2 class="trufi-list-title-label" id="trufi-index-list-title"><span class="trufi-icon" data-icon="route" aria-hidden="true"></span> Rutas</h2>
             </div>
             <p class="trufi-index-status" id="trufi-index-status" role="status" aria-live="polite"></p>
-            <div class="trufi-index-list" id="trufi-index-list" tabindex="0" role="region" aria-label="Listado de líneas y recorridos, con desplazamiento">{{routesListHtml}}</div>
+            <div class="trufi-index-list" id="trufi-index-list" tabindex="0" role="region" aria-labelledby="trufi-index-list-title">{{routesListHtml}}</div>
         </section>
         <div class="trufi-index-main">
         <div class="trufi-searchbar" role="search" aria-label="Buscar líneas de transporte">
@@ -41,7 +41,7 @@
                 <label class="trufi-sr-only" for="trufi-index-search">Nombre de la línea</label>
                 <div class="trufi-search-input">
                     <span class="trufi-icon" data-icon="search" aria-hidden="true"></span>
-                    <input type="search" id="trufi-index-search" autocomplete="off" enterkeyhint="search" aria-describedby="trufi-index-status" placeholder="Buscar línea (ej.: M, 103, 16)">
+                    <input type="search" id="trufi-index-search" autocomplete="off" enterkeyhint="search" aria-describedby="trufi-index-status" placeholder="Buscar línea, origen o destino">
                 </div>
             </div>
             <div class="trufi-field" {{sindicatoFilterHidden}}>
@@ -56,7 +56,7 @@
                     <option value="">Todos</option>
                 </select>
             </div>
-            <button type="button" class="trufi-btn" id="trufi-index-clear"><span class="trufi-icon" data-icon="filterX" aria-hidden="true"></span> Limpiar filtros</button>
+            <button type="button" class="trufi-btn" id="trufi-index-clear"><span class="trufi-icon" data-icon="filterX" aria-hidden="true"></span> Limpiar</button>
         </div>
         <section class="trufi-index-map-wrap" aria-label="Mapa de Cochabamba">
             <div class="trufi-map-hint" id="trufi-index-map-hint" role="status" aria-live="polite">Elige una ruta de la lista para ver su detalle</div>

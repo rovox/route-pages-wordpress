@@ -48,3 +48,17 @@ Trufi.icons.mount = function (root) {
 document.addEventListener('DOMContentLoaded', function () {
     Trufi.icons.mount(document);
 });
+
+// Keep configured store links usable when their remote badge image fails.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.trufi-route-toolbar img').forEach(function (img) {
+        function showLabel() {
+            const label = document.createElement('span');
+            label.className = 'trufi-store-badge';
+            label.textContent = img.alt;
+            img.replaceWith(label);
+        }
+        img.addEventListener('error', showLabel, { once: true });
+        if (img.complete && !img.naturalWidth) showLabel();
+    });
+});

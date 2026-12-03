@@ -54,6 +54,7 @@ def audit(url, name):
     check(len(re.findall(r'<meta name="description"', html)) == 1, f'{name}: one meta description')
     d = re.search(r'<meta name="description" content="([^"]*)"', html)
     check(bool(d) and 50 <= len(d.group(1)) <= 200, f'{name}: description length {len(d.group(1)) if d else 0}')
+    check(html.count('type="application/ld+json"') == 1, f'{name}: one JSON-LD block')
     for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
         try: json.loads(m); ok = True
         except Exception: ok = False
@@ -63,20 +64,27 @@ def audit(url, name):
     return html
 
 idx = audit(f'{SITE}/{BASE}/', 'index')
+check('class="trufi-share-btn"' not in idx, 'index: no share buttons')
+check(idx.count('class="trufi-pattern-link"') == idx.count('class="trufi-line-badge"'), 'index: one badge per trip')
 check('role="search"' in idx, 'index: search landmark')
 check('FAQPage' not in idx and 'trufi-faq' not in idx, 'index: no hidden/visible FAQ markup (lives in llms.txt)')
-check(len(re.findall(r'class="trufi-line"', idx)) > 0, 'index: server-rendered lines')
+check(len(re.findall(r'data-line-id="', idx)) > 0, 'index: server-rendered lines')
 stats = dict((lbl, int(n)) for n, lbl in re.findall(r'<strong>(\d+)</strong>\s*<span>([^<]+)</span>', idx))
 named = [g for g in re.findall(r'<h3 class="trufi-group-name">(.*?)</h3>', idx) if g != 'Sin sindicato identificado']
 check(stats.get('Sindicatos') == len(named), f'index: Sindicatos stat ({stats.get("Sindicatos")}) == named groups ({len(named)})')
 if 'Sin sindicato identificado' in idx:
     tail = idx.split('Sin sindicato identificado', 1)[1]
-    check(stats.get('Líneas sin sindicato') == len(re.findall(r'class="trufi-line"', tail)), 'index: "Líneas sin sindicato" stat == lines in that group')
+    check(stats.get('Líneas sin sindicato') == len(re.findall(r'data-line-id="', tail)), 'index: "Líneas sin sindicato" stat == lines in that group')
 else:
     check('Líneas sin sindicato' not in stats, 'index: no unassigned stat without the group')
 check('Linea 103' not in re.findall(r'<h3 class="trufi-group-name">(.*?)</h3>', idx), 'index: no "Linea 103" group')
 
-_, sm = get(f'{SITE}/wp-sitemap-routes-1.xml')
+_, sitemap_index = get(f'{SITE}/wp-sitemap.xml')
+route_sitemap = re.search(r'<loc>([^<]+/(?:wp-sitemap-routes|trufi-routes-sitemap)-1\.xml)</loc>', sitemap_index)
+check(bool(route_sitemap), 'sitemap: route provider appears in sitemap index')
+if route_sitemap is None:
+    sys.exit(1)
+_, sm = get(route_sitemap.group(1))
 urls = re.findall(r'<loc>([^<]+)</loc>', sm)
 check(len(urls) > 0, f'sitemap: {len(urls)} urls')
 rt = audit(urls[0], 'route')

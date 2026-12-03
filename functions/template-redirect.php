@@ -4,8 +4,15 @@
 // send it permanently to the same route under the current base. Priority 1,
 // before core's redirect_canonical, so it's a single 301 hop.
 add_action('template_redirect', function () {
-    if (get_query_var('trufi_legacy') && get_query_var('trufi_map_id') && get_query_var('trufi_map_name')) {
-        wp_safe_redirect(trufi_route_url(sanitize_title(get_query_var('trufi_map_name')), rawurldecode(get_query_var('trufi_map_id'))), 301);
+    if (!get_query_var('trufi_legacy')) {
+        return;
+    }
+    $page = (int) get_option(TRUFI_MAP_PAGE_ID_OPTION);
+    $target = $page ? get_permalink($page) : false;
+    if ($target && get_query_var('trufi_map_id') && get_query_var('trufi_map_name')) {
+        $target = trufi_route_url(sanitize_title(get_query_var('trufi_map_name')), rawurldecode(get_query_var('trufi_map_id')));
+    }
+    if ($target && wp_safe_redirect($target, 301)) {
         exit;
     }
 }, 1);
@@ -47,8 +54,9 @@ function trufi_maps_render_route_page() {
     $route_short_name  = $route['shortName'] ?? '';
     $line_title        = trufi_line_title($route);
     $stops             = $pattern['stops'] ?? [];
-    $sindicatos        = trufi_fetch_sindicatos_data();
-    $labels            = trufi_pattern_labels($long_name, $pattern['headsign'] ?? '', $sindicatos, $stops[0]['name'] ?? null, $stops ? end($stops)['name'] : null);
+    $fields = $pattern['resolved'] ?? null;
+    $sindicatos = $fields ? [] : trufi_fetch_sindicatos_data();
+    $labels = trufi_resolved_labels($pattern, $sindicatos);
     $labels['headline'] = $line_title;
     $sindicato         = trufi_line_sindicato($route, $sindicatos);
     $route_title       = $labels['subtitle'] !== '' ? $line_title . ': ' . $labels['subtitle'] : $line_title;
@@ -65,17 +73,44 @@ function trufi_maps_render_route_page() {
     $route_url        = trufi_pattern_url($long_name, $mapId);
     $places           = trufi_route_place_names($stops);
     $meta_description = trufi_meta_description(sprintf(
-        '%s%s. %d paradas, %s%s.%s Sin garantía de servicio las 24 horas.',
+        '%s%s. %d referencias, %s%s.%s Sin garantía de servicio las 24 horas.',
         $line_title,
         $labels['sentence'] !== '' ? ': ' . $labels['sentence'] : '',
         count($stops),
         $distance_label,
-        $places ? ', pasa por ' . trufi_join_es(array_slice($places, 0, 3)) : '',
+        $places ? ', referencias: ' . trufi_join_es(array_slice($places, 0, 3)) : '',
         $sindicato ? ' Sindicato: ' . $sindicato['name'] . '.' : ''
     ), 175);
-    $stops_list_html    = trufi_render_stops_list_html($stops);
+    $stops_list_html    = trufi_render_stops_list_html($stops, (bool)$fields);
     $summary_html       = trufi_render_route_summary_html($line_title, $route_short_name, $labels, $sindicato, $distance_label, count($stops), $places);
+    $reference_html = '';
     $subtitle_html      = trufi_route_sentence_html($labels);
+    if ($fields) {
+        $geometry = $pattern['geometry'] ?? [];
+        $reference_html = '<div class="trufi-route-references">';
+        foreach (['from'=>'Inicio del trazado', 'to'=>'Fin del trazado'] as $key=>$caption) {
+            $point = $key === 'from' ? ($geometry[0] ?? null) : ($geometry ? end($geometry) : null);
+            $reference = $key === 'from' ? ($stops[0] ?? null) : ($stops ? end($stops) : null);
+            $text = 'Sin nombre de calle registrado en este punto';
+            if ($point && $reference && abs($point['lat'] - $reference['lat']) < 0.00001 && abs($point['lon'] - $reference['lon']) < 0.00001) {
+                $text = $reference['name'];
+            }
+            $reference_html .= '<p><strong>' . $caption . '</strong><span>' . esc_html($text) . '</span></p>';
+        }
+        $reference_html .= '</div>';
+        $ends = explode('→', preg_replace('/^[^:→]+:\s*/u', '', $pattern['name'] ?? ''));
+        if (count($ends) === 2 && (trufi_normalize_place($ends[0]) !== trufi_normalize_place($fields['from'] ?? '') || trufi_normalize_place($ends[1]) !== trufi_normalize_place($fields['to'] ?? ''))) {
+            $reference_html .= '<p class="trufi-data-note">La fuente contiene diferencias entre el nombre del recorrido y sus extremos declarados. Confirma el sentido con el operador antes de viajar.</p>';
+        }
+        if ($fields['description'] && strcasecmp($fields['description'], $labels['variant'])) {
+            $subtitle_html .= '<br>Descripción del recorrido: ' . esc_html($fields['description']);
+        }
+        if ($fields['returnId']) {
+            $subtitle_html .= '<br><a href="' . esc_url(trufi_pattern_url($long_name, (string)$fields['returnId'])) . '">Ver recorrido de regreso</a>';
+        } else {
+            $subtitle_html .= '<br><a href="' . esc_url(add_query_arg('q', $line_title, get_permalink($map_page_id))) . '">Ver recorridos de la línea</a>';
+        }
+    }
     $line_color         = sanitize_hex_color((string) get_option(TRUFI_LINE_COLOR_OPTION)) ?: '#00BCD4';
     $store_buttons_html = trufi_render_store_buttons_html([
         ['url' => $google_play_url, 'image' => $google_play_image, 'label' => 'Disponible en Google Play', 'alt' => 'Descargar en Google Play'],
@@ -99,6 +134,7 @@ function trufi_maps_render_route_page() {
         "{{pageTitle}}"        => esc_html($page_title),
         "{{routeHeadline}}"    => esc_html($labels['headline']),
         "{{routeSubtitleHtml}}" => $subtitle_html,
+        "{{routeReferencesHtml}}" => $reference_html,
         "{{routeSummaryHtml}}" => $summary_html,
         "{{lineColor}}"        => esc_attr($line_color),
         "{{mapLabel}}"         => esc_attr('Mapa interactivo del recorrido de ' . $route_title),
@@ -108,6 +144,8 @@ function trufi_maps_render_route_page() {
         "{{routeDescription}}" => esc_html($meta_description),
         "{{routeDistance}}"    => esc_html($distance_label),
         "{{routeStopCount}}"   => esc_html((string) count($stops)),
+        "{{pointsTitle}}"      => $fields ? 'Calles e intersecciones del recorrido' : 'Paradas',
+        "{{pointsLabel}}"      => $fields ? 'Referencias' : 'Paradas',
         "{{stopsListHtml}}"    => $stops_list_html,
         "{{indexUrl}}"         => esc_url(get_permalink($map_page_id)),
         "{{storeButtonsHtml}}" => $store_buttons_html,
@@ -215,9 +253,9 @@ function trufi_maps_route_not_available(bool $apiFailed) {
  * @return array
  */
 function trufi_route_bustrip_jsonld(array $pattern, array $labels, ?array $sindicato, string $name, string $url, string $description = ''): array {
-    $stops = $pattern['stops'] ?? [];
+    $stops = isset($pattern['resolved']) ? $pattern['geometry'] : ($pattern['stops'] ?? []);
     $stop  = function (?array $stop, string $label) {
-        if (!$stop && $label === '') {
+        if ($label === '') {
             return null;
         }
         $node = ['@type' => 'BusStop', 'name' => $label !== '' ? $label : ($stop['name'] ?? '')];
@@ -234,8 +272,8 @@ function trufi_route_bustrip_jsonld(array $pattern, array $labels, ?array $sindi
         'description'      => $description,
         'busNumber'        => $pattern['route']['shortName'] ?? '',
         'busName'          => trufi_line_title($pattern['route'] ?? []),
-        'departureBusStop' => $stop($stops[0] ?? null, $labels['from']),
-        'arrivalBusStop'   => $stop($stops ? $stops[count($stops) - 1] : null, $labels['to']),
+        'departureBusStop' => isset($pattern['resolved']) ? null : $stop($stops[0] ?? null, $labels['from']),
+        'arrivalBusStop'   => isset($pattern['resolved']) ? null : $stop($stops ? $stops[count($stops) - 1] : null, $labels['to']),
         'provider'         => $sindicato ? ['@type' => 'Organization', 'name' => $sindicato['name']] : null,
     ]);
 
@@ -253,8 +291,9 @@ function trufi_route_bustrip_jsonld(array $pattern, array $labels, ?array $sindi
  *
  * @return string
  */
-function trufi_render_stops_list_html(array $stops): string {
+function trufi_render_stops_list_html(array $stops, bool $references = false): string {
     if (empty($stops)) {
+        if ($references) return '<li class="trufi-index-empty">Sin referencias de calles registradas</li>';
         return '<li class="trufi-index-empty">No hay paradas registradas para esta ruta.</li>';
     }
 
@@ -264,6 +303,7 @@ function trufi_render_stops_list_html(array $stops): string {
         $variant = $i === 0 ? 'is-start' : ($i === $lastIndex ? 'is-end' : '');
         $name    = $stop['name'] !== '' ? $stop['name'] : 'Innominada';
         $role    = $i === 0 ? 'Origen: ' : ($i === $lastIndex ? 'Destino: ' : '');
+        if ($references) $role = '';
         // A <button> (not a bare clickable <li>) so keyboard and screen-reader
         // users can focus a stop and have the map jump to it (WCAG 2.1.1).
         $html    .= sprintf(
@@ -298,9 +338,11 @@ function trufi_route_sentence_html(array $labels): string {
     } elseif ($labels['to'] !== '') {
         $html = sprintf('Va <span class="trufi-hacia">hacia</span> el destino <strong>%s</strong>', esc_html($labels['to']));
     }
+    if (!empty($labels['declared'])) $html = str_replace(['Parte desde', 'Va <span'], ['Recorrido declarado desde', 'Destino declarado <span'], $html);
+    if ($labels['from'] !== '' && $labels['to'] === '') $html = 'Parte desde <strong>' . esc_html($labels['from']) . '</strong>';
     if (($labels['variant'] ?? '') !== '') {
         $html .= sprintf(
-            '%s<span class="trufi-variant">Variante del recorrido: %s</span>',
+            '%s<span class="trufi-variant">Cómo reconocer la variante: %s</span>',
             $html !== '' ? '<br>' : '',
             esc_html($labels['variant'])
         );
@@ -329,13 +371,13 @@ function trufi_render_route_summary_html(string $title, string $short_name, arra
 
     $intro = sprintf('<strong>%s</strong> es una línea de transporte público de Cochabamba%s.', $e($title), $sindicato ? ', registrada en el <strong>' . $e($sindicato['name']) . '</strong>' : '');
     if ($labels['sentence'] !== '') {
-        $intro .= ' Este recorrido ' . lcfirst(trufi_route_sentence_html($labels)) . '.';
+        $intro .= ' Este recorrido ' . $e(lcfirst($labels['sentence'])) . '.';
     }
     $intro .= sprintf(
         ' Su trazado mide aproximadamente %s y tiene %d %s registradas.',
         $e($distance),
         $stop_count,
-        $stop_count === 1 ? 'parada' : 'paradas'
+        $stop_count === 1 ? 'referencia' : 'referencias'
     );
 
     $html = '<p>' . $intro . '</p>';
@@ -343,7 +385,7 @@ function trufi_render_route_summary_html(string $title, string $short_name, arra
     if ($places) {
         $shown = array_slice($places, 0, 14);
         $rest  = count($places) - count($shown);
-        $html .= '<p>En el sentido del recorrido pasa por: ' . $e(trufi_join_es($shown))
+        $html .= '<p>Referencias en el sentido del recorrido: ' . $e(trufi_join_es($shown))
             . ($rest > 0 ? ' y otras ' . $rest . ' calles o zonas' : '') . '.</p>';
     }
 
@@ -454,7 +496,7 @@ function trufi_maps_render_routes_index() {
 
     $replacement_values = [
         "{{pageTitle}}"     => esc_html($page_title),
-        "{{routesListHtml}}"        => trufi_render_routes_list_html($lines, $index_url),
+        "{{routesListHtml}}"        => trufi_render_routes_list_html($lines),
         "{{statsSindicatos}}"       => esc_html((string) $stats['sindicatos']),
         "{{sindicatosStatHidden}}"  => $stats['sindicatos'] ? '' : 'hidden',
         "{{sindicatoFilterHidden}}" => $stats['sindicatos'] ? '' : 'hidden',
@@ -492,65 +534,36 @@ function trufi_pattern_row_label(array $pattern): string {
     return $pattern['to'] !== '' ? 'Hacia ' . $pattern['to'] : $pattern['longName'];
 }
 
-/**
- * Server-renders the routes index list (sindicato groups > lines > route
- * links), so search engines and AI crawlers - which mostly don't run
- * JavaScript - see every route link in the page HTML. trufi-index.js only
- * replaces it when the visitor filters.
- *
- * The markup MUST stay identical to what renderGroup()/renderLine() build
- * in assets/js/trufi-index.js (same classes, same data-share-* attributes
- * the JS share handler reads, same group order and labels).
- *
- * @param array  $lines     trufi_group_patterns_by_line().
- * @param string $index_url The index page's permalink (for sindicato share links).
- *
- * @return string
- */
-function trufi_render_routes_list_html(array $lines, string $index_url): string {
-    if (empty($lines)) {
-        return '<p class="trufi-index-empty">No se encontraron líneas.</p>';
+/** Render the only copy of the travel cards, including for visitors without JavaScript. */
+function trufi_render_routes_list_html(array $lines): string {
+    if (!$lines) {
+        return '<p class="trufi-index-empty">No hay rutas disponibles.</p>';
     }
-
-    $share_button = fn(string $url, string $title, string $label) => sprintf(
-        '<button type="button" class="trufi-share-btn" data-share-url="%s" data-share-title="%s" aria-label="%s">Compartir</button>',
-        esc_url($url),
-        esc_attr($title),
-        esc_attr($label)
-    );
-
-    // Heading level of a line title: h4 under a sindicato's h3, h3 in the flat list.
-    $render_line = function (array $line, string $tag) use ($share_button): string {
-        $html = sprintf(
-            '<div class="trufi-line"><div class="trufi-line-header"><span class="trufi-line-badge" aria-hidden="true"><span class="trufi-icon" data-icon="bus"></span>%s</span><%s class="trufi-line-title">%s</%s></div><ul class="trufi-pattern-list">',
-            esc_html($line['shortName']),
-            $tag,
-            esc_html($line['title']),
-            $tag
-        );
+    global $plugin_url;
+    $icon = esc_url($plugin_url . 'assets/img/trufi-logo.svg');
+    $render_line = static function (array $line) use ($icon): string {
+        $html = '<ul class="trufi-line trufi-pattern-list" data-line-id="' . esc_attr($line['id']) . '">';
         foreach ($line['patterns'] as $pattern) {
-            $label = trufi_pattern_row_label($pattern);
             $html .= sprintf(
-                '<li class="trufi-pattern"><a class="trufi-pattern-link" href="%s"><span class="trufi-icon" data-icon="route" aria-hidden="true"></span><span class="trufi-pattern-label">%s</span></a>%s</li>',
+                '<li class="trufi-pattern"><a class="trufi-pattern-link" href="%s"><span class="trufi-line-badge" aria-hidden="true"><img src="%s" alt="" width="20" height="20" loading="lazy">%s</span><span class="trufi-pattern-copy"><strong class="trufi-line-title">%s</strong><span class="trufi-pattern-label">%s</span></span></a></li>',
                 esc_url($pattern['url']),
-                esc_html($label),
-                $share_button($pattern['url'], $line['title'] . ' · ' . $label, 'Compartir la ruta ' . $line['title'] . ', ' . $label)
+                $icon,
+                esc_html($line['shortName']),
+                esc_html($line['title']),
+                esc_html(trufi_pattern_row_label($pattern))
             );
         }
-
-        return $html . '</ul></div>';
+        return $html . '</ul>';
     };
-
-    $render_group = function (string $name, int $total, ?string $slug, array $group_lines) use ($render_line, $share_button, $index_url): string {
-        $html = sprintf(
-            '<section class="trufi-group" aria-label="%s"><div class="trufi-group-header"><div class="trufi-group-info"><h3 class="trufi-group-name">%s</h3><span class="trufi-group-count">%s</span></div>%s</div>',
+    $render_group = static function (string $name, array $group_lines) use ($render_line): string {
+        $total = array_sum(array_map(fn($line) => count($line['patterns']), $group_lines));
+        return sprintf(
+            '<section class="trufi-group" aria-label="%s"><div class="trufi-group-header"><div class="trufi-group-info"><h3 class="trufi-group-name">%s</h3><span class="trufi-group-count">%s</span></div></div>%s</section>',
             esc_attr($name),
             esc_html($name),
             esc_html($total . ($total === 1 ? ' ruta trazada' : ' rutas trazadas')),
-            $slug ? $share_button(add_query_arg('sindicato', $slug, $index_url), $name, 'Compartir las rutas de ' . $name) : ''
+            implode('', array_map($render_line, $group_lines))
         );
-
-        return $html . implode('', array_map(fn($line) => $render_line($line, 'h4'), $group_lines)) . '</section>';
     };
 
     $groups = [];
@@ -566,19 +579,18 @@ function trufi_render_routes_list_html(array $lines, string $index_url): string 
 
     // No operator data at all (no agency names, dataset off): plain line list.
     if (empty($groups)) {
-        return implode('', array_map(fn($line) => $render_line($line, 'h3'), $lines));
+        return implode('', array_map($render_line, $lines));
     }
 
     $sort_key = fn(string $name) => strtolower(remove_accents($name));
     uasort($groups, fn($a, $b) => strcmp($sort_key($a['name']), $sort_key($b['name'])));
 
     $html        = '';
-    $count_paths = fn(array $group_lines) => array_sum(array_map(fn($line) => count($line['patterns']), $group_lines));
     foreach ($groups as $slug => $group) {
-        $html .= $render_group($group['name'], $count_paths($group['lines']), $slug, $group['lines']);
+        $html .= $render_group($group['name'], $group['lines']);
     }
     if ($others) {
-        $html .= $render_group('Sin sindicato identificado', $count_paths($others), null, $others);
+        $html .= $render_group('Sin sindicato identificado', $others);
     }
 
     return $html;

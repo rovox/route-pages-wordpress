@@ -1,0 +1,3 @@
+agency_id,agency_name,agency_timezone,agency_url
+2,Asociación de taxi trufis 1ro de mayo,America/La_Paz,https://www.cochabamba.bo/
+27,Asociación de autotransporte Uspa Uspa,America/La_Paz,https://www.cochabamba.bo/

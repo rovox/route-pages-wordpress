@@ -41,7 +41,11 @@ function trufi_routes_settings_page() {
         $apple_store_url   = esc_url_raw($_POST['trufi_apple_store_url']);
         $google_play_image = $_POST['trufi_google_play_image'];
         $apple_store_image = $_POST['trufi_apple_store_image'];
-        $map_page_id       = $_POST['trufi_map_page_id'];
+        $map_page_id       = absint($_POST['trufi_map_page_id'] ?? 0);
+        if ($map_page_id && get_post_type($map_page_id) !== 'page') wp_die('Selecciona una página válida.');
+        $source = sanitize_key($_POST['trufi_data_source'] ?? 'graphql');
+        if ($source === 'gtfs' && !trufi_gtfs_published_dir()) wp_die('Importa un conjunto GTFS antes de activarlo.');
+        update_option(TRUFI_DATA_SOURCE_OPTION, $source === 'gtfs' ? 'gtfs' : 'graphql');
         $cache_ttl         = $_POST['trufi_cache_ttl'];
         $map_center_lat    = $_POST['trufi_map_center_lat'];
         $map_center_lng    = $_POST['trufi_map_center_lng'];
@@ -85,8 +89,7 @@ function trufi_routes_settings_page() {
 }
 
 function trufi_routes_add_settings_menu_page() {
-    global $plugin_dir;
-    $svg = file_get_contents($plugin_dir . '/assets/img/trufi-logo.svg');
+    $svg = file_get_contents(dirname(__DIR__) . '/assets/img/trufi-logo.svg');
     $icon_url = 'data:image/svg+xml;base64,' . base64_encode($svg);
 
     add_menu_page(
