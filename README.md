@@ -22,7 +22,7 @@ We are a non-profit NGO founded by a group of German and Bolivian volunteers in 
 
 ## Installation
 
-1. Build the plugin zip from a git ref (only the plugin's own files, no dev stack/docs). The folder prefix must match the plugin folder of the site you install into (`trufi-maps` on trufi.app):
+1. Build the plugin zip from a git ref (only the plugin's own files, no dev stack/docs). The folder prefix must match the plugin folder of the site you install into (for example, `trufi-maps`):
    ```bash
    git archive --format=zip --prefix=trufi-maps/ -o trufi-maps.zip HEAD \
      admin App assets functions templates trufi-maps.php LICENSE README.md
@@ -146,13 +146,3 @@ This project is licensed under the [GPL v2 License](https://www.gnu.org/licenses
 ## Contact
 
 For more information, you can reach us through our [website](https://trufi-association.org/contact).
-
-## Migración del catálogo a trufi.app
-
-1. Haz un respaldo y prueba el ZIP en una copia del sitio. Al actualizar, conserva el directorio `trufi-maps` y evita activar dos copias del plugin.
-2. En **Trufi Routes → Settings**, selecciona la página existente con slug `routes`. Pon su enlace en los menús. **Rutas** puede ser el texto del menú en español aunque su destino sea `/routes/`. Comprueba el 301 de `/rutas/` antes de retirar la página anterior.
-3. Usa **Comprobar ahora** o `wp trufi gtfs-check`. El control semanal consulta el SHA y descarga cuando cambia. Revisa `qa.json` en el dataset publicado y selecciona **GTFS de GitHub** como fuente. Para volver a la fuente anterior, selecciona **GraphQL**. Los códigos OTP antiguos siguen usando GraphQL.
-4. Con Yoast activo y sus sitemaps habilitados, verifica que `/sitemap_index.xml` incluya `/trufi-routes-sitemap-1.xml`. Sin Yoast, verifica `/wp-sitemap.xml` y `/wp-sitemap-routes-1.xml`. Si `robots.txt` es físico, actualízalo en el hosting para anunciar el índice que uses y permitir los assets bajo el directorio real del plugin.
-5. Comprueba el menú, una ficha histórica y otra de GTFS, una sola canonical por ficha y los metadatos de una página editorial. Después de publicar, inspecciona esas páginas en Search Console. Configura el idioma editorial en WordPress y enlaza con `hreflang` solo páginas que tengan una traducción publicada.
-
-GTFS usa los campos OSM `from/to` como extremos declarados. El mapa usa la geometría para localizar sus extremos y `stops.json` para identificar referencias de calle. Si la fuente discrepa, la ficha lo indica. Para comprobar la muestra reproducible, ejecuta `wp eval-file wp-content/plugins/trufi-maps/tests/gtfs.php` desde WordPress o usa la ruta de la copia montada en desarrollo.

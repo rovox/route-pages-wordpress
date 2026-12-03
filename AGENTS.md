@@ -60,7 +60,7 @@ The repo has a tracked local dev stack: `docker-compose.dev.yml` + `.env.dev.exa
 - JSON-LD: `BreadcrumbList` (`trufi_breadcrumb_jsonld()`) on both pages; `BusTrip` on route pages (`trufi_route_bustrip_jsonld()`: line number/name, origin/destination `BusStop` with coordinates, sindicato as `provider`); `ItemList` of every route on the index.
 - The index list is **server-rendered** by `trufi_render_routes_list_html()`. Each trip has its own card and local Trufi badge. The index script filters and reorders the existing nodes by line ID. Keep the card markup in PHP.
 - `/llms.txt` (`functions/llms-txt.php`, rewrite rule in `rewrite-rules.php`): markdown summary + every route link grouped by sindicato, for AI crawlers. A physical `llms.txt` in the site root would shadow it.
-- A `robots_txt` filter (`functions.php`) adds `Allow:` for the plugin's `assets/` and a `Sitemap:` line — only for WordPress's virtual robots.txt; production (trufi.app) has rules like `Disallow: /wp-content/plugins/` that block Google from rendering the pages if it's a physical file, which must then be edited by hand.
+- A `robots_txt` filter (`functions.php`) adds `Allow:` for the plugin's `assets/` and a `Sitemap:` line — only for WordPress's virtual robots.txt; if the site serves a physical robots.txt that blocks plugin assets, update that file to allow this plugin's assets.
 
 ## Caching & settings
 
